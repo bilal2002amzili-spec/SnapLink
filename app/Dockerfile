@@ -19,6 +19,9 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Applique les correctifs de sécurité Alpine et retire pip, inutile à l'exécution.
+RUN apk upgrade --no-cache && pip uninstall -y --root-user-action=ignore pip
+
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY alembic.ini ./
