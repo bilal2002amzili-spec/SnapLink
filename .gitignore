@@ -5,6 +5,17 @@
 *.pem
 *.key
 kubeconfig*
+.kubeconfig*
+
+# Terraform : l'état et les plans peuvent contenir des secrets
+.terraform/
+*.tfstate*
+*.tfplan
+*.auto.tfvars.json
+*_override.tf*
+
+# Variables générées pour Ansible
+infra/ansible/generated.json
 
 # Python
 .venv/
