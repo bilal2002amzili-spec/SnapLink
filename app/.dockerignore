@@ -1,0 +1,7 @@
+# Tout est exclu, sauf ce dont l'image a besoin.
+*
+!pyproject.toml
+!alembic.ini
+!src/
+!migrations/
+**/__pycache__/
