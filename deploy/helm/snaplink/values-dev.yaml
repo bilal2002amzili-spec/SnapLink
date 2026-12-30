@@ -1,0 +1,6 @@
+host: dev.snaplink.local
+logLevel: DEBUG
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 2

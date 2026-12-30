@@ -1,0 +1,5 @@
+apiVersion: v2
+name: snaplink
+description: Raccourcisseur d'URL avec compteur de clics
+type: application
+version: 0.1.0

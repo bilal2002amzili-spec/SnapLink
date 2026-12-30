@@ -1,0 +1,43 @@
+# Valeurs communes. Chaque environnement les complète dans values-<env>.yaml.
+
+image:
+  repository: ghcr.io/bilal2002amzili-spec/snaplink
+  # SHA du commit, donné au déploiement : --set image.tag=<sha>
+  tag: ""
+
+# Secret créé hors de Git, avec la clé "postgres-password".
+existingSecret: snaplink-secrets
+
+# Adresse publique, sans http://
+host: ""
+logLevel: INFO
+
+ingress:
+  className: traefik
+  # Namespace du contrôleur Ingress, seul autorisé à joindre l'application.
+  controllerNamespace: traefik
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 3
+  # Pourcentage du CPU demandé (requests).
+  targetCPU: 70
+
+postgres:
+  image: postgres:18-alpine
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi

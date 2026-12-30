@@ -1,0 +1,5 @@
+host: recette.snaplink.local
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 3

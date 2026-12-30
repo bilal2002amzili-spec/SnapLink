@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "snaplink.labels" . | nindent 4 }}
+spec:
+  # Pas de "replicas" : c'est le HPA qui décide.
+  selector:
+    matchLabels:
+      {{- include "snaplink.selector" . | nindent 6 }}
+      app.kubernetes.io/component: app
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "snaplink.labels" . | nindent 8 }}
+        app.kubernetes.io/component: app
+        snaplink/db-client: "true"
+      annotations:
+        # Redémarre les pods quand la configuration change.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      securityContext: {{- include "snaplink.podSecurity" . | nindent 8 }}
+      containers:
+        - name: app
+          image: {{ include "snaplink.image" . }}
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}
+          env: {{- include "snaplink.databaseEnv" . | nindent 12 }}
+          securityContext: {{- include "snaplink.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:
+              # Laisse le temps à Traefik de ne plus viser ce pod avant son arrêt.
+              sleep:
+                seconds: 5

@@ -1,0 +1,9 @@
+host: snaplink.local
+
+autoscaling:
+  # Deux réplicas : une mise à jour ou la perte d'un pod ne coupe pas le service.
+  minReplicas: 2
+  maxReplicas: 5
+
+postgres:
+  storage: 5Gi

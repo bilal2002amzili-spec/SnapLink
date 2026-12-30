@@ -1,0 +1,30 @@
+# Première installation : après la création de PostgreSQL.
+# Mises à jour : avant les nouveaux pods ; un échec annule la mise à jour.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels: {{- include "snaplink.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,pre-upgrade
+    # Garde le dernier Job pour consulter ses logs.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        {{- include "snaplink.labels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+        snaplink/db-client: "true"
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ .Release.Name }}
+      securityContext: {{- include "snaplink.podSecurity" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "snaplink.image" . }}
+          command: [alembic, upgrade, head]
+          env: {{- include "snaplink.databaseEnv" . | nindent 12 }}
+          securityContext: {{- include "snaplink.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
