@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+kubeconfig*
 
 # Python
 .venv/
