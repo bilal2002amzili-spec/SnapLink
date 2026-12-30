@@ -1,0 +1,81 @@
+# Un environnement = un namespace. "env" vient de la boucle du playbook.
+- name: "{{ env.key }} : limiter les ressources"
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: quota
+        namespace: "{{ env.key }}"
+      spec:
+        hard: "{{ env.value.quota }}"
+
+- name: "{{ env.key }} : définir les droits de déploiement"
+  kubernetes.core.k8s:
+    src: "{{ manifests }}/deployer-rbac.yaml"
+    namespace: "{{ env.key }}"
+
+- name: "{{ env.key }} : donner ces droits à l'identité GitHub du même environnement"
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: github-deployer
+        namespace: "{{ env.key }}"
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: deployer
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: User
+          name: "{{ github_principal_ids[env.key] }}"
+  when: env.key in github_principal_ids
+
+- name: "{{ env.key }} : interdire tout trafic par défaut"
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: default-deny
+        namespace: "{{ env.key }}"
+      spec:
+        podSelector: {}
+        policyTypes: [Ingress, Egress]
+
+# Let's Encrypt vérifie le domaine via un pod temporaire, joint par Traefik.
+- name: "{{ env.key }} : autoriser la validation des certificats"
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-acme-solver
+        namespace: "{{ env.key }}"
+      spec:
+        podSelector:
+          matchLabels:
+            acme.cert-manager.io/http01-solver: "true"
+        policyTypes: [Ingress]
+        ingress:
+          - from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: traefik
+            ports:
+              - port: 8089
+
+- name: "{{ env.key }} : créer le secret PostgreSQL"
+  kubernetes.core.k8s:
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: snaplink-secrets
+        namespace: "{{ env.key }}"
+      stringData:
+        # Généré au premier lancement, puis relu dans secrets_dir.
+        postgres-password: "{{ lookup('ansible.builtin.password', secrets_dir ~ '/' ~ env.key ~ '-postgres', length=32, chars=['ascii_letters', 'digits']) }}"
+  no_log: true
