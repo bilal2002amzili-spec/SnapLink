@@ -14,25 +14,30 @@ Raccourcisseur d'URL avec compteur de clics, support d'un projet DevOps individu
 | `GET /health/ready` | La base de données répond |
 | `GET /metrics` | Métriques Prometheus |
 
-## Lancer en local (PowerShell)
+## Lancer avec Docker
 
-Prérequis : Python 3.14 et une base PostgreSQL. Depuis le dossier `app/` :
+Prérequis : Docker Desktop. Depuis la racine du dépôt :
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-Copy-Item ..\.env.example ..\.env   # puis renseigner DATABASE_URL
-alembic upgrade head
-uvicorn snaplink.main:app --no-access-log
+Copy-Item .env.example .env   # puis remplacer <mot_de_passe>
+docker compose up --build --wait
 ```
+
+L'application répond sur http://localhost:8000. Les migrations sont appliquées avant son démarrage.
+
+`docker compose down` arrête tout en gardant les données (`down -v` les supprime).
 
 ## Tests
 
-Les tests utilisent une vraie base PostgreSQL, **dédiée aux tests** car elle est vidée à chaque exécution :
+Prérequis : Python 3.14 et la base Docker démarrée. Les tests utilisent une vraie base PostgreSQL, **dédiée aux tests** car elle est vidée à chaque exécution :
 
 ```powershell
-$env:TEST_DATABASE_URL = "postgresql+psycopg://<utilisateur>:<mot_de_passe>@localhost:5432/snaplink_test"
+docker compose exec db createdb -U snaplink snaplink_test   # une seule fois
+cd app
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+$env:TEST_DATABASE_URL = "postgresql+psycopg://snaplink:<mot_de_passe>@localhost:5432/snaplink_test"
 pytest
 ```
 
