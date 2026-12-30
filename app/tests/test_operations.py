@@ -68,6 +68,11 @@ def test_metrics_use_route_template(client):
     assert "AAAAAAAA" not in response.text
 
 
+def test_metrics_are_hidden_behind_the_ingress(client):
+    response = client.get("/metrics", headers={"X-Forwarded-Host": "snap.test"})
+    assert response.status_code == 404
+
+
 def test_errors_are_counted(client, broken_database):
     labels = {"method": "GET", "route": "/{code}"}
     before = sample("snaplink_http_errors_total", **labels)

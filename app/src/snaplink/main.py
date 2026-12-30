@@ -87,7 +87,10 @@ def ready(session: DbSession) -> dict[str, str]:
 
 
 @app.get("/metrics", include_in_schema=False)
-def metrics() -> Response:
+def metrics(request: Request) -> Response:
+    # L'Ingress ajoute toujours cet en-tête : les métriques restent internes au cluster.
+    if "x-forwarded-host" in request.headers:
+        raise HTTPException(404, "Not Found")
     return Response(generate_latest(), headers={"Content-Type": CONTENT_TYPE_LATEST})
 
 
