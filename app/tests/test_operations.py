@@ -54,8 +54,12 @@ def test_metrics_use_route_template(client):
 
     client.get("/AAAAAAAA")
 
-    assert sample("snaplink_http_requests_total", status="404", **labels) == requests + 1
-    assert sample("snaplink_http_request_duration_seconds_count", **labels) == latency + 1
+    assert (
+        sample("snaplink_http_requests_total", status="404", **labels) == requests + 1
+    )
+    assert (
+        sample("snaplink_http_request_duration_seconds_count", **labels) == latency + 1
+    )
 
     response = client.get("/metrics")
     assert response.status_code == 200

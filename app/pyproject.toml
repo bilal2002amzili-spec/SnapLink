@@ -22,6 +22,7 @@ dev = [
     "httpx==0.29.0",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
+    "ruff==0.17.8",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -33,3 +34,10 @@ addopts = "--cov=snaplink --cov-branch --cov-report=term-missing --cov-report=xm
 
 [tool.coverage.run]
 relative_files = true
+
+[tool.ruff.lint]
+# Erreurs, imports, bugs courants et failles de sécurité.
+select = ["E", "F", "I", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]  # assert est normal dans pytest

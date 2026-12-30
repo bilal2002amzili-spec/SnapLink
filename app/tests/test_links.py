@@ -51,7 +51,9 @@ def test_redirect_counts_clicks(client):
 def test_concurrent_clicks_are_all_counted(client):
     code = create(client)["code"]
     with ThreadPoolExecutor(10) as pool:
-        statuses = list(pool.map(lambda _: client.get(f"/{code}").status_code, range(50)))
+        statuses = list(
+            pool.map(lambda _: client.get(f"/{code}").status_code, range(50))
+        )
     assert statuses == [302] * 50
     assert clicks(client, code) == 50
 

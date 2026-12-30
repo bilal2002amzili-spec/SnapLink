@@ -9,9 +9,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 REQUESTS = Counter(
     "snaplink_http_requests_total", "Requêtes HTTP", ["method", "route", "status"]
 )
-ERRORS = Counter(
-    "snaplink_http_errors_total", "Réponses HTTP 5xx", ["method", "route"]
-)
+ERRORS = Counter("snaplink_http_errors_total", "Réponses HTTP 5xx", ["method", "route"])
 LATENCY = Histogram(
     "snaplink_http_request_duration_seconds",
     "Durée des requêtes HTTP",

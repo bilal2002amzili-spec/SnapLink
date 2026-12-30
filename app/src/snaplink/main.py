@@ -103,7 +103,9 @@ def create_link(body: LinkCreate, request: Request, session: DbSession) -> LinkC
             session.rollback()
             continue
         base_url = get_settings().public_url or str(request.base_url)
-        return LinkCreated(code=code, short_url=f"{base_url.rstrip('/')}/{code}", url=url)
+        return LinkCreated(
+            code=code, short_url=f"{base_url.rstrip('/')}/{code}", url=url
+        )
     raise HTTPException(503, "Impossible de générer un code, réessayez")
 
 
