@@ -43,6 +43,10 @@ pytest
 
 La commande échoue si la couverture est inférieure à 80 %.
 
+## Déployer sur Kubernetes
+
+Chart Helm, environnements et rollback : voir [deploy/README.md](deploy/README.md).
+
 ## Contribuer
 
 Branches, commits et gestion des secrets : voir [CONTRIBUTING.md](CONTRIBUTING.md).
