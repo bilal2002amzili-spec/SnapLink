@@ -47,6 +47,10 @@ La commande échoue si la couverture est inférieure à 80 %.
 
 Chart Helm, environnements et rollback : voir [deploy/README.md](deploy/README.md).
 
+## Créer l'infrastructure Azure
+
+Terraform, Ansible et commandes `make` : voir [infra/README.md](infra/README.md).
+
 ## Contribuer
 
 Branches, commits et gestion des secrets : voir [CONTRIBUTING.md](CONTRIBUTING.md).
