@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SnapLink</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 4rem auto; padding: 0 1rem; color: #14213d; }
+    form { display: flex; flex-wrap: wrap; gap: .5rem; }
+    label { width: 100%; }
+    input { flex: 1; min-width: 12rem; }
+    input, button { font: inherit; padding: .6rem; border: 1px solid #6b7280; border-radius: .3rem; }
+    button { background: #14213d; color: #fff; cursor: pointer; }
+    #result { margin-top: 2rem; overflow-wrap: anywhere; }
+    #error { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h1>SnapLink</h1>
+  <form id="form">
+    <label for="url">URL à raccourcir</label>
+    <input id="url" type="url" placeholder="https://exemple.com" required>
+    <button>Raccourcir</button>
+  </form>
+  <p id="error" role="alert"></p>
+  <section id="result" hidden>
+    <p>Lien court : <a id="short" target="_blank" rel="noopener"></a></p>
+    <p>Clics : <strong id="clicks">0</strong></p>
+    <button id="refresh" type="button">Actualiser les clics</button>
+  </section>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let code;
+
+    async function call(path, options) {
+      $("error").textContent = "";
+      try {
+        const response = await fetch(path, options);
+        if (response.ok) return await response.json();
+        $("error").textContent = response.status === 422
+          ? "URL invalide : seules les adresses http et https sont acceptées."
+          : "Le service a rencontré une erreur, réessayez.";
+      } catch {
+        $("error").textContent = "Le service est injoignable.";
+      }
+    }
+
+    $("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const link = await call("/links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: $("url").value }),
+      });
+      if (!link) return;
+      code = link.code;
+      $("short").href = $("short").textContent = link.short_url;
+      $("clicks").textContent = "0";
+      $("result").hidden = false;
+    });
+
+    $("refresh").addEventListener("click", async () => {
+      const stats = await call(`/links/${code}/stats`);
+      if (stats) $("clicks").textContent = stats.clicks;
+    });
+  </script>
+</body>
+</html>
