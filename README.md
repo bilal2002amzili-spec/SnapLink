@@ -42,3 +42,7 @@ pytest
 ```
 
 La commande échoue si la couverture est inférieure à 80 %.
+
+## Contribuer
+
+Branches, commits et gestion des secrets : voir [CONTRIBUTING.md](CONTRIBUTING.md).
