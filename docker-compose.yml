@@ -1,0 +1,52 @@
+# Développement local uniquement. Les valeurs viennent du fichier .env.
+name: snaplink
+
+x-app: &app
+  image: snaplink:dev
+  environment:
+    DATABASE_URL: postgresql+psycopg://snaplink:${POSTGRES_PASSWORD}@db:5432/snaplink
+    PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8000}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: snaplink
+      POSTGRES_DB: snaplink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      # -h : ignore le serveur temporaire utilisé pendant l'initialisation.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "snaplink"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Applique les migrations puis s'arrête.
+  migrate:
+    <<: *app
+    build: ./app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  db_data:
