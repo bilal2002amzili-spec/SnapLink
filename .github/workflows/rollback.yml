@@ -1,0 +1,47 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement
+        type: choice
+        options: [dev, recette, prod]
+        required: true
+      version:
+        description: SHA du commit à restaurer (7 caractères minimum)
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  rollback:
+    name: ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: ${{ inputs.environment }}
+      url: https://${{ inputs.environment }}.${{ vars.BASE_DOMAIN }}
+    # Un rollback est prioritaire : il interrompt un déploiement en cours ou en attente.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      id-token: write # jeton OIDC pour Azure
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aks
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Rollback et test de fumée
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          VERSION: ${{ inputs.version }}
+          HOST: ${{ inputs.environment }}.${{ vars.BASE_DOMAIN }}
+        run: deploy/rollback.sh "$ENVIRONMENT" "$VERSION" "$HOST"

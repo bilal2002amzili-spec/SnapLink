@@ -1,0 +1,33 @@
+name: Connexion à AKS
+description: Obtient un accès temporaire par OIDC, sans mot de passe ni kubeconfig enregistré
+inputs:
+  client-id:
+    description: Identité Azure de l'environnement
+    required: true
+  tenant-id:
+    description: Annuaire Entra ID
+    required: true
+  subscription-id:
+    description: Abonnement Azure
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+      with:
+        client-id: ${{ inputs.client-id }}
+        tenant-id: ${{ inputs.tenant-id }}
+        subscription-id: ${{ inputs.subscription-id }}
+    - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      with:
+        version: v4.3.3
+        checksum-policy: required
+    - uses: azure/use-kubelogin@0ce7c36141aa27d4934872cf00b0120804c98a29 # v1.3
+      with:
+        kubelogin-version: v0.2.23
+    - shell: bash
+      run: |
+        echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+        export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+        az aks get-credentials -g snaplink-infra -n snaplink --file "$KUBECONFIG"
+        kubelogin convert-kubeconfig -l azurecli

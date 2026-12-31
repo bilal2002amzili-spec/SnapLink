@@ -154,12 +154,15 @@ jobs:
     timeout-minutes: 10
     permissions:
       packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       # On publie l'image déjà scannée, sans la reconstruire.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: image
       - name: Publication
+        id: push
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -168,4 +171,44 @@ jobs:
           docker load -i image.tar
           docker tag snaplink:ci "$image"
           docker push "$image"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
           echo "Image publiée : \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Déploiement continu. Ignoré tant que la variable BASE_DOMAIN n'existe pas.
+  dev:
+    name: Déploiement
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/develop' && vars.BASE_DOMAIN != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      digest: ${{ needs.publish.outputs.digest }}
+
+  recette:
+    name: Déploiement
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' && github.ref == 'refs/heads/main' && vars.BASE_DOMAIN != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: recette
+      digest: ${{ needs.publish.outputs.digest }}
+
+  # Même empreinte que la recette. L'environnement prod attend une validation manuelle.
+  prod:
+    name: Déploiement
+    needs: [publish, recette]
+    if: ${{ !cancelled() && needs.recette.result == 'success' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+      digest: ${{ needs.publish.outputs.digest }}

@@ -1,0 +1,45 @@
+# Appelé par ci.yml pour chaque environnement.
+name: Déploiement
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      digest:
+        description: Empreinte de l'image publiée
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: ${{ inputs.environment }}
+      url: https://${{ inputs.environment }}.${{ vars.BASE_DOMAIN }}
+    # Un seul déploiement à la fois par environnement.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write # jeton OIDC pour Azure
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aks
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Déploiement et test de fumée
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          DIGEST: ${{ inputs.digest }}
+          HOST: ${{ inputs.environment }}.${{ vars.BASE_DOMAIN }}
+        run: deploy/deploy.sh "$ENVIRONMENT" "$GITHUB_SHA" "$HOST" "$DIGEST"
