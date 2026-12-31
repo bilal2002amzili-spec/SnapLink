@@ -1,0 +1,113 @@
+# Installe la supervision. Lancé par "make monitoring", après le déploiement de l'application
+# pour ne pas alerter pendant sa création.
+- name: Installer la supervision de SnapLink
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    config: "{{ playbook_dir }}/../../deploy/monitoring"
+    secrets_dir: "{{ lookup('env', 'HOME') }}/.config/snaplink"
+    # Adresse du webhook Slack, à écrire dans ce fichier. Sans lui, les alertes restent dans Grafana.
+    slack_webhook: "{{ lookup('ansible.builtin.file', secrets_dir ~ '/slack-webhook') | trim if (secrets_dir ~ '/slack-webhook') is file else '' }}"
+    base_domain: "" # fourni par Terraform
+    charts:
+      - name: monitoring
+        chart: kube-prometheus-stack
+        repo: https://prometheus-community.github.io/helm-charts
+        version: 96.14.0
+        file: prometheus
+      - name: loki
+        chart: loki
+        repo: https://grafana-community.github.io/helm-charts
+        version: 22.8.1
+        file: loki
+      - name: alloy
+        chart: alloy
+        repo: https://grafana.github.io/helm-charts
+        version: 1.17.0
+        file: alloy
+      - name: blackbox
+        chart: prometheus-blackbox-exporter
+        repo: https://prometheus-community.github.io/helm-charts
+        version: 13.0.1
+        file: blackbox
+
+  tasks:
+    - name: Vérifier le domaine
+      ansible.builtin.assert:
+        that: base_domain | length > 0
+        fail_msg: base_domain est obligatoire
+
+    - name: Prévenir si Slack n'est pas configuré
+      ansible.builtin.debug:
+        msg: "Aucune notification Slack : écrire l'adresse du webhook dans {{ secrets_dir }}/slack-webhook puis relancer make monitoring."
+      when: not slack_webhook
+
+    - name: Créer le namespace
+      kubernetes.core.k8s:
+        definition:
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: monitoring
+
+    - name: Créer les secrets
+      kubernetes.core.k8s:
+        definition:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: "{{ item.name }}"
+            namespace: monitoring
+          stringData: "{{ item.data }}"
+      loop:
+        - name: grafana-admin
+          data:
+            admin-user: admin
+            admin-password: "{{ lookup('ansible.builtin.password', secrets_dir ~ '/grafana-admin', length=24, chars=['ascii_letters', 'digits']) }}"
+        - name: alertmanager-slack
+          data:
+            url: "{{ slack_webhook or 'http://localhost' }}"
+      no_log: true
+
+    # Avant les charts : Grafana trouve son dashboard dès le démarrage.
+    - name: Publier le dashboard
+      kubernetes.core.k8s:
+        definition:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: dashboard-snaplink
+            namespace: monitoring
+            labels:
+              grafana_dashboard: "1"
+          data:
+            snaplink.json: "{{ lookup('ansible.builtin.file', config ~ '/dashboard.json', rstrip=false) | string }}"
+
+    - name: Installer les outils
+      kubernetes.core.helm:
+        name: "{{ item.name }}"
+        chart_ref: "{{ item.chart }}"
+        chart_repo_url: "{{ item.repo }}"
+        chart_version: "{{ item.version }}"
+        release_namespace: monitoring
+        values_files: ["{{ config }}/{{ item.file }}.yaml"]
+        values: "{{ no_slack if item.name == 'monitoring' and not slack_webhook else {} }}"
+        wait: true
+        timeout: 8m
+      loop: "{{ charts }}"
+      loop_control:
+        label: "{{ item.name }}"
+      vars:
+        no_slack:
+          alertmanager: { config: { route: { receiver: aucun } } }
+
+    - name: Déclarer les cibles à surveiller
+      kubernetes.core.k8s:
+        template: "{{ config }}/targets.yaml"
+
+    - name: Déclarer les alertes
+      kubernetes.core.k8s:
+        src: "{{ config }}/alerts.yaml"

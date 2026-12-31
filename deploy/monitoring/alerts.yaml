@@ -1,0 +1,41 @@
+# Délai maximal attendu : 15 s de mesure + 2 min de fenêtre + 1 min de confirmation + 10 s d'envoi.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: snaplink
+  namespace: monitoring
+spec:
+  groups:
+    - name: snaplink
+      rules:
+        - alert: ApplicationIndisponible
+          # La seconde partie couvre une panne de la sonde elle-même.
+          expr: probe_success{job="disponibilite"} == 0 or up{job="disponibilite"} == 0
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: SnapLink est indisponible
+            description: "{{ $labels.instance }} ne répond plus depuis plus d'une minute."
+
+        # Les sondes de santé sont exclues : elles masqueraient les erreurs des utilisateurs.
+        # Moins d'une requête toutes les 10 s : trop peu pour juger, l'alerte se tait.
+        - alert: TauxErreursEleve
+          expr: |
+            sum by (env) (rate(snaplink_http_requests_total{route!~"/health/.*|/metrics", status=~"5.."}[2m]))
+              / sum by (env) (rate(snaplink_http_requests_total{route!~"/health/.*|/metrics"}[2m])) > 0.05
+            and sum by (env) (rate(snaplink_http_requests_total{route!~"/health/.*|/metrics"}[2m])) > 0.1
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: Taux d'erreurs élevé
+            description: "{{ $value | humanizePercentage }} des requêtes échouent (seuil : 5 %)."
+
+        - alert: LatenceElevee
+          expr: |
+            histogram_quantile(0.95, sum by (env, le) (rate(snaplink_http_request_duration_seconds_bucket{route!~"/health/.*|/metrics"}[2m]))) > 0.3
+            and sum by (env) (rate(snaplink_http_requests_total{route!~"/health/.*|/metrics"}[2m])) > 0.1
+          for: 1m
+          labels: { severity: warning }
+          annotations:
+            summary: Latence supérieure à 300 ms
+            description: "95 % des requêtes répondent en moins de {{ $value | humanizeDuration }} (cible : 300 ms)."

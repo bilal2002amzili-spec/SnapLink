@@ -4,7 +4,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 .ONESHELL:
 .DEFAULT_GOAL := help
-.PHONY: help check bootstrap github plan infra kubeconfig configure deploy up down rebuild stop start
+.PHONY: help check bootstrap github plan infra kubeconfig configure deploy monitoring grafana up down rebuild stop start
 
 BOOTSTRAP := infra/terraform/bootstrap
 INFRA := infra/terraform/infra
@@ -74,10 +74,20 @@ deploy: kubeconfig ## Déploie l'application dans dev, recette et prod
 	  deploy/deploy.sh $$env $(IMAGE_TAG) $$env.$$domain
 	done
 
-up: ## Crée tout : cluster, configuration et application
+monitoring: kubeconfig ## Installe Prometheus, Grafana, Alertmanager et Loki
+	terraform -chdir=$(INFRA) output -json ansible_vars > infra/ansible/generated.json
+	ansible-playbook -i localhost, infra/ansible/monitoring.yml -e @infra/ansible/generated.json
+
+grafana: ## Ouvre Grafana sur http://localhost:3000
+	@echo "Utilisateur : admin"
+	echo "Mot de passe : voir le fichier ~/.config/snaplink/grafana-admin"
+	kubectl port-forward -n monitoring svc/grafana 3000:80
+
+up: ## Crée tout : cluster, configuration, application et supervision
 	$(MAKE) infra
 	$(MAKE) configure
 	$(MAKE) deploy
+	$(MAKE) monitoring
 
 down: $(INFRA)/bootstrap.auto.tfvars.json ## Détruit le cluster et ses données, garde le socle
 	terraform -chdir=$(INFRA) destroy -input=false $(APPROVE)

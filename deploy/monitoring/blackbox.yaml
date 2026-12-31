@@ -1,0 +1,15 @@
+# Sonde qui visite chaque environnement comme un utilisateur : DNS, HTTPS, Traefik, application et base.
+fullnameOverride: blackbox
+config:
+  modules:
+    https_ready:
+      prober: http
+      timeout: 5s
+      http:
+        fail_if_not_ssl: true
+        follow_redirects: false
+        preferred_ip_protocol: ip4
+        valid_status_codes: [200]
+resources:
+  requests: { cpu: 10m, memory: 24Mi }
+  limits: { memory: 64Mi }

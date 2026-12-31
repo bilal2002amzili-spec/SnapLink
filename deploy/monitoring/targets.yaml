@@ -1,0 +1,37 @@
+# Ce que Prometheus surveille. "base_domain" est rempli par Ansible.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: snaplink
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [dev, recette, prod]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: snaplink
+      app.kubernetes.io/component: app
+  podMetricsEndpoints:
+    - port: http
+      path: /metrics
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: env
+{% for env in ["dev", "recette", "prod"] %}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: snaplink-{{ env }}
+  namespace: monitoring
+spec:
+  jobName: disponibilite
+  module: https_ready
+  prober:
+    url: blackbox:9115
+  targets:
+    staticConfig:
+      static: ["https://{{ env }}.{{ base_domain }}/health/ready"]
+      labels:
+        env: {{ env }}
+{% endfor %}

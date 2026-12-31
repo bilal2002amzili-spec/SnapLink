@@ -1,0 +1,118 @@
+# Valeurs du chart kube-prometheus-stack : Prometheus, Alertmanager et Grafana.
+# Version légère : on ne surveille que SnapLink, pas les composants internes d'AKS.
+fullnameOverride: monitoring
+
+defaultRules: { create: false }
+kubeApiServer: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeProxy: { enabled: false }
+coreDns: { enabled: false }
+nodeExporter: { enabled: false }
+
+prometheusOperator:
+  serviceMonitor: { selfMonitor: false }
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+prometheus:
+  serviceMonitor: { selfMonitor: false }
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 7d
+    retentionSize: 6GB
+    # Prend en compte tous les PodMonitor, Probe et règles du cluster.
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits: { memory: 800Mi }
+    # Seul volume de la supervision : un nœud D2as_v4 accepte 4 disques, et PostgreSQL en prend 3.
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: { storage: 8Gi }
+
+# CPU et mémoire des conteneurs.
+kubelet:
+  serviceMonitor:
+    kubelet: false
+    probes: false
+    cAdvisorInterval: 30s
+    cAdvisorMetricRelabelings:
+      - sourceLabels: [namespace]
+        action: keep
+        regex: dev|recette|prod
+      - sourceLabels: [__name__]
+        action: keep
+        regex: container_cpu_usage_seconds_total|container_memory_working_set_bytes
+
+# Nombre de pods.
+kube-state-metrics:
+  collectors: [deployments, horizontalpodautoscalers, pods]
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 64Mi }
+
+alertmanager:
+  serviceMonitor: { selfMonitor: false }
+  alertmanagerSpec:
+    # Contient l'adresse du webhook Slack, créée par Ansible hors de Git.
+    secrets: [alertmanager-slack]
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 64Mi }
+  config:
+    route:
+      receiver: slack # remplacé par "aucun" si le webhook n'est pas fourni
+      group_by: [alertname, env]
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 4h
+      routes: []
+    inhibit_rules: []
+    receivers:
+      - name: aucun
+      - name: slack
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/url
+            send_resolved: true
+            color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+            title: '{{ if eq .Status "firing" }}🔴 ALERTE{{ else }}🟢 RÉSOLU{{ end }} [{{ .CommonLabels.env }}] {{ .CommonAnnotations.summary }}'
+            text: '{{ range .Alerts }}{{ .Annotations.description }}{{ "\n" }}Début : {{ .StartsAt.Format "02/01 15:04:05" }} UTC{{ end }}'
+
+# Accessible seulement par "make grafana" (tunnel kubectl) et avec mot de passe.
+grafana:
+  fullnameOverride: grafana
+  defaultDashboardsEnabled: false
+  defaultDashboardsTimezone: browser
+  testFramework: { enabled: false }
+  serviceMonitor: { enabled: false }
+  deploymentStrategy: { type: Recreate }
+  admin:
+    existingSecret: grafana-admin
+  service: { type: ClusterIP }
+  ingress: { enabled: false }
+  grafana.ini:
+    auth.anonymous: { enabled: false }
+    users: { allow_sign_up: false }
+    analytics: { reporting_enabled: false, check_for_updates: false }
+    dashboards: { default_home_dashboard_path: /tmp/dashboards/snaplink.json }
+  sidecar:
+    dashboards: { searchNamespace: monitoring }
+    datasources: { searchNamespace: monitoring }
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki:3100
+      access: proxy
+  resources:
+    requests: { cpu: 50m, memory: 160Mi }
+    limits: { memory: 384Mi }

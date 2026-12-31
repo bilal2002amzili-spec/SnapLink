@@ -1,0 +1,33 @@
+# Loki en un seul pod. Les logs sont gardés 3 jours sur le disque du nœud :
+# ils sont perdus si le pod est recréé, pour ne pas dépasser 4 disques par nœud.
+deploymentMode: Monolithic
+fullnameOverride: loki
+loki:
+  auth_enabled: false # accessible seulement dans le cluster
+  commonConfig: { replication_factor: 1 }
+  storage: { type: filesystem }
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index: { prefix: index_, period: 24h }
+  limits_config: { retention_period: 72h }
+  compactor: { retention_enabled: true, delete_request_store: filesystem }
+  analytics: { reporting_enabled: false }
+singleBinary:
+  replicas: 1
+  persistence: { enabled: false }
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 384Mi }
+write: { replicas: 0 }
+read: { replicas: 0 }
+backend: { replicas: 0 }
+gateway: { enabled: false }
+chunksCache: { enabled: false }
+resultsCache: { enabled: false }
+lokiCanary: { enabled: false }
+test: { enabled: false }
+sidecar: { rules: { enabled: false } }

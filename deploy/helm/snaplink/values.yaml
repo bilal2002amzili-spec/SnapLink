@@ -21,6 +21,9 @@ ingress:
   # ClusterIssuer de cert-manager. Vide : pas de HTTPS (Minikube).
   clusterIssuer: letsencrypt
 
+# Namespace de Prometheus, seul autorisé à lire /metrics sans passer par Traefik.
+monitoringNamespace: monitoring
+
 resources:
   requests:
     cpu: 100m
