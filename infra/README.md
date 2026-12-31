@@ -21,6 +21,7 @@ Puis dans Ubuntu :
 ```bash
 az login --use-device-code
 make bootstrap
+make github   # variables à créer dans GitHub
 ```
 
 ## Commandes
