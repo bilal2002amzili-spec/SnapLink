@@ -42,6 +42,10 @@ def test_health(client):
     assert client.get("/health/ready").status_code == 200
 
 
+def test_version_is_exposed(client):
+    assert client.get("/health/live").json()["version"] == "dev"
+
+
 def test_health_without_database(client, broken_database):
     assert client.get("/health/live").status_code == 200
     assert client.get("/health/ready").status_code == 503

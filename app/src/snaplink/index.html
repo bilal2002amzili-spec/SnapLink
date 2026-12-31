@@ -13,6 +13,7 @@
     button { background: #14213d; color: #fff; cursor: pointer; }
     #result { margin-top: 2rem; overflow-wrap: anywhere; }
     #error { color: #b91c1c; }
+    footer { margin-top: 4rem; color: #6b7280; font-size: .85rem; }
   </style>
 </head>
 <body>
@@ -28,6 +29,7 @@
     <p>Clics : <strong id="clicks">0</strong></p>
     <button id="refresh" type="button">Actualiser les clics</button>
   </section>
+  <footer>Version <span id="version">inconnue</span></footer>
   <script>
     const $ = (id) => document.getElementById(id);
     let code;
@@ -63,6 +65,10 @@
       const stats = await call(`/links/${code}/stats`);
       if (stats) $("clicks").textContent = stats.clicks;
     });
+
+    fetch("/health/live").then((response) => response.json())
+      .then(({ version }) => { $("version").textContent = version.slice(0, 7); })
+      .catch(() => {});
   </script>
 </body>
 </html>

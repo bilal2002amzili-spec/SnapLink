@@ -73,7 +73,7 @@ def index() -> FileResponse:
 
 @app.get("/health/live")
 def live() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "version": get_settings().app_version}
 
 
 @app.get("/health/ready")

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     public_url: str | None = None
+    app_version: str = "dev"  # SHA du commit, donné par Helm
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
 
