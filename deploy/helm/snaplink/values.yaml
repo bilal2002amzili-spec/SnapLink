@@ -4,11 +4,13 @@ image:
   repository: ghcr.io/bilal2002amzili-spec/snaplink
   # SHA du commit, donné au déploiement : --set image.tag=<sha>
   tag: ""
+  # Empreinte sha256:... : garantit que chaque environnement reçoit la même image.
+  digest: ""
 
 # Secret créé hors de Git, avec la clé "postgres-password".
 existingSecret: snaplink-secrets
 
-# Adresse publique, sans http://
+# Adresse publique, sans https://
 host: ""
 logLevel: INFO
 
@@ -16,6 +18,8 @@ ingress:
   className: traefik
   # Namespace du contrôleur Ingress, seul autorisé à joindre l'application.
   controllerNamespace: traefik
+  # ClusterIssuer de cert-manager. Vide : pas de HTTPS (Minikube).
+  clusterIssuer: letsencrypt
 
 resources:
   requests:

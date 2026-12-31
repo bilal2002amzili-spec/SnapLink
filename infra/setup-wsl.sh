@@ -17,7 +17,7 @@ trap 'rm -rf "$tmp"' EXIT
 export DEBIAN_FRONTEND=noninteractive
 rm -f /etc/apt/sources.list.d/azure-cli.list # recréé plus bas, avec sa clé
 apt-get update -q
-apt-get install -qy --no-install-recommends ca-certificates curl gpg make git unzip python3-venv
+apt-get install -qy --no-install-recommends ca-certificates curl gpg jq make git unzip python3-venv
 
 # Azure CLI, depuis le dépôt signé de Microsoft
 curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor --yes -o /usr/share/keyrings/microsoft.gpg

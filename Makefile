@@ -4,7 +4,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
 .ONESHELL:
 .DEFAULT_GOAL := help
-.PHONY: help check bootstrap plan infra kubeconfig configure deploy up down rebuild stop start
+.PHONY: help check bootstrap github plan infra kubeconfig configure deploy up down rebuild stop start
 
 BOOTSTRAP := infra/terraform/bootstrap
 INFRA := infra/terraform/infra
@@ -33,6 +33,15 @@ check:
 bootstrap: check ## Crée le socle permanent (une seule fois)
 	infra/bootstrap.sh $(call backend,bootstrap)
 
+github: check ## Affiche les variables à créer dans GitHub (aucun secret)
+	terraform -chdir=$(BOOTSTRAP) init -input=false -reconfigure $(call backend,bootstrap) > /dev/null
+	echo "Variables du dépôt :"
+	echo "  AZURE_TENANT_ID=$$(az account show --query tenantId -o tsv)"
+	echo "  AZURE_SUBSCRIPTION_ID=$(ARM_SUBSCRIPTION_ID)"
+	echo "  BASE_DOMAIN=$$(terraform -chdir=$(BOOTSTRAP) output -json infra_inputs | jq -r .ingress_ip.address).sslip.io"
+	echo "Variable AZURE_CLIENT_ID de chaque environnement :"
+	terraform -chdir=$(BOOTSTRAP) output -json github_client_ids | jq -r 'to_entries[] | "  \(.key) : \(.value)"'
+
 $(INFRA)/bootstrap.auto.tfvars.json: check
 	terraform -chdir=$(BOOTSTRAP) init -input=false -reconfigure $(call backend,bootstrap) > /dev/null
 	terraform -chdir=$(BOOTSTRAP) output -json infra_inputs > $@.tmp
@@ -60,12 +69,9 @@ configure: kubeconfig ## Configure le cluster avec Ansible
 	ansible-playbook -i localhost, infra/ansible/playbook.yml -e @infra/ansible/generated.json
 
 deploy: kubeconfig ## Déploie l'application dans dev, recette et prod
-	ip=$$(terraform -chdir=$(INFRA) output -raw ingress_ip)
+	domain=$$(terraform -chdir=$(INFRA) output -raw base_domain)
 	for env in dev recette prod; do
-	  helm upgrade --install snaplink deploy/helm/snaplink -n $$env \
-	    -f deploy/helm/snaplink/values-$$env.yaml \
-	    --set image.tag=$(IMAGE_TAG) --set host=$$env.$$ip.sslip.io --wait --timeout 5m
-	  echo "$$env : http://$$env.$$ip.sslip.io"
+	  deploy/deploy.sh $$env $(IMAGE_TAG) $$env.$$domain
 	done
 
 up: ## Crée tout : cluster, configuration et application

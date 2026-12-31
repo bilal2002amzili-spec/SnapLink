@@ -5,4 +5,5 @@ metadata:
   labels: {{- include "snaplink.labels" . | nindent 4 }}
 data:
   LOG_LEVEL: {{ .Values.logLevel | quote }}
-  PUBLIC_URL: {{ printf "http://%s" (required "host est obligatoire" .Values.host) | quote }}
+  APP_VERSION: {{ .Values.image.tag | quote }}
+  PUBLIC_URL: {{ printf "%s://%s" (ternary "https" "http" (ne .Values.ingress.clusterIssuer "")) (required "host est obligatoire" .Values.host) | quote }}

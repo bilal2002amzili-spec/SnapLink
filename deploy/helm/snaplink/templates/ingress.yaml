@@ -3,8 +3,18 @@ kind: Ingress
 metadata:
   name: {{ .Release.Name }}
   labels: {{- include "snaplink.labels" . | nindent 4 }}
+  {{- with .Values.ingress.clusterIssuer }}
+  annotations:
+    # cert-manager obtient et renouvelle le certificat.
+    cert-manager.io/cluster-issuer: {{ . }}
+  {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.clusterIssuer }}
+  tls:
+    - hosts: [{{ .Values.host | quote }}]
+      secretName: {{ .Release.Name }}-tls
+  {{- end }}
   rules:
     - host: {{ .Values.host }}
       http:

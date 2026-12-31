@@ -10,7 +10,7 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 {{- end }}
 
 {{- define "snaplink.image" -}}
-{{ .Values.image.repository }}:{{ required "image.tag est obligatoire (SHA du commit)" .Values.image.tag }}
+{{ .Values.image.repository }}:{{ required "image.tag est obligatoire (SHA du commit)" .Values.image.tag }}{{ with .Values.image.digest }}@{{ . }}{{ end }}
 {{- end }}
 
 {{/* Kubernetes remplace $(POSTGRES_PASSWORD) au démarrage du conteneur. */}}
