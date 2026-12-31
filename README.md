@@ -51,6 +51,10 @@ Chart Helm, environnements et rollback : voir [deploy/README.md](deploy/README.m
 
 Terraform, Ansible et commandes `make` : voir [infra/README.md](infra/README.md).
 
+## Superviser
+
+Dashboard, alertes et logs : voir [deploy/monitoring/README.md](deploy/monitoring/README.md).
+
 ## Contribuer
 
 Branches, commits et gestion des secrets : voir [CONTRIBUTING.md](CONTRIBUTING.md).

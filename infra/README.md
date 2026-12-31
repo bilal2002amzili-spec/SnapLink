@@ -29,7 +29,8 @@ make github   # variables à créer dans GitHub
 | Commande | Effet |
 |---|---|
 | `make plan` | Montre ce qui changerait, sans rien modifier |
-| `make up` | Crée le cluster, le configure et déploie l'application |
+| `make up` | Crée le cluster, le configure, déploie l'application et installe la supervision |
+| `make grafana` | Ouvre Grafana sur le poste |
 | `make stop` / `make start` | Arrête ou redémarre le cluster, sans perdre les données |
 | `make down` | Détruit le cluster **et les données PostgreSQL**, garde le socle |
 | `make rebuild` | `down` puis `up`, **sans demander confirmation** |
